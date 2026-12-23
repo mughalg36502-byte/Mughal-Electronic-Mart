@@ -1,0 +1,463 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Core Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isVerifiedAdminEmail() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email == 'mughalg36502@gmail.com';
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        isVerifiedAdminEmail() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp && val <= request.time;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.preferredCity is string && data.preferredCity.size() >= 2 && data.preferredCity.size() <= 50 &&
+             data.mughalCoins is int && data.mughalCoins >= 0 && data.mughalCoins <= 10000000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCatalogItem(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.partNumber is string && data.partNumber.size() >= 1 && data.partNumber.size() <= 60 &&
+             data.normalizedKey is string && data.normalizedKey.size() >= 1 && data.normalizedKey.size() <= 60 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.packageType is string && data.packageType.size() >= 1 && data.packageType.size() <= 40 &&
+             data.specs is string && data.specs.size() <= 200 &&
+             data.equivalentPart is string && data.equivalentPart.size() <= 120 &&
+             data.qualityTag is string && data.qualityTag.size() >= 1 && data.qualityTag.size() <= 40 &&
+             data.pricePkr is int && data.pricePkr >= 1 && data.pricePkr <= 10000000 &&
+             data.stockQty is int && data.stockQty >= 0 && data.stockQty <= 1000000 &&
+             data.stockAvailable is bool &&
+             (!('keywords' in data) || (data.keywords is string && data.keywords.size() <= 250)) &&
+             data.approvalStatus in ['APPROVED', 'PENDING', 'REJECTED'] &&
+             data.submittedBy is string && data.submittedBy.size() >= 1 && data.submittedBy.size() <= 100 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidOrderSummary(data) {
+      return data.orderCode is string && data.orderCode.size() >= 3 && data.orderCode.size() <= 32 &&
+             data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.city is string && data.city.size() >= 2 && data.city.size() <= 50 &&
+             data.area is string && data.area.size() >= 1 && data.area.size() <= 100 &&
+             data.paymentMethod is string && data.paymentMethod.size() >= 2 && data.paymentMethod.size() <= 40 &&
+             data.itemCount is int && data.itemCount >= 1 && data.itemCount <= 10000 &&
+             data.subtotalPkr is int && data.subtotalPkr >= 0 && data.subtotalPkr <= 50000000 &&
+             data.deliveryFeePkr is int && data.deliveryFeePkr >= 0 && data.deliveryFeePkr <= 100000 &&
+             data.totalPkr is int && data.totalPkr >= 0 && data.totalPkr <= 50100000 &&
+             data.mughalCoinsEarned is int && data.mughalCoinsEarned >= 0 && data.mughalCoinsEarned <= 100000 &&
+             data.status in ['PENDING', 'ACCEPTED', 'MART_DISPATCHED', 'DELIVERED'] &&
+             data.parchaOrder is bool &&
+             (!('acceptedByUid' in data) || data.acceptedByUid == null || (data.acceptedByUid is string && data.acceptedByUid.size() <= 128)) &&
+             (!('acceptedByPartnerName' in data) || data.acceptedByPartnerName == null || (data.acceptedByPartnerName is string && data.acceptedByPartnerName.size() <= 100)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidOrderPrivateContact(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             (!('acceptedByUid' in data) || data.acceptedByUid == null || (data.acceptedByUid is string && data.acceptedByUid.size() <= 128)) &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100 &&
+             data.customerPhone is string && data.customerPhone.size() >= 7 && data.customerPhone.size() <= 20 &&
+             data.fullAddress is string && data.fullAddress.size() >= 2 && data.fullAddress.size() <= 300 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMissingPart(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.queryText is string && data.queryText.size() >= 1 && data.queryText.size() <= 120 &&
+             data.requestedByRole is string && data.requestedByRole.size() >= 1 && data.requestedByRole.size() <= 40 &&
+             data.requestedByName is string && data.requestedByName.size() >= 1 && data.requestedByName.size() <= 100 &&
+             data.city is string && data.city.size() >= 2 && data.city.size() <= 50 &&
+             data.resolved is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- Admin Registry (read-only self-check; managed server-side) ---
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isOwner(adminId);
+      allow list, write: if false;
+    }
+
+    // --- User Profiles (strictly owner-only) ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'preferredCity', 'mughalCoins', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'preferredCity', 'mughalCoins', 'createdAt', 'updatedAt']);
+
+      allow update: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredCity', 'mughalCoins', 'updatedAt']);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    // --- Online Shared Catalog Items ---
+    match /catalog_items/{itemId} {
+      allow get: if isValidId(itemId) && isSignedIn() && (
+        existing().approvalStatus == 'APPROVED' ||
+        existing().ownerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().approvalStatus == 'APPROVED' ||
+        existing().ownerId == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow create: if isValidId(itemId) &&
+                       isSignedIn() &&
+                       isValidCatalogItem(incoming()) &&
+                       incoming().ownerId == request.auth.uid &&
+                       (incoming().approvalStatus == 'PENDING' || isAdmin()) &&
+                       incoming().keys().hasAll([
+                         'ownerId', 'partNumber', 'normalizedKey', 'title', 'category', 'packageType',
+                         'specs', 'equivalentPart', 'qualityTag', 'pricePkr', 'stockQty', 'stockAvailable',
+                         'approvalStatus', 'submittedBy', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'ownerId', 'partNumber', 'normalizedKey', 'title', 'category', 'packageType',
+                         'specs', 'equivalentPart', 'qualityTag', 'pricePkr', 'stockQty', 'stockAvailable',
+                         'keywords', 'approvalStatus', 'submittedBy', 'createdAt', 'updatedAt'
+                       ]);
+
+      allow update: if isValidId(itemId) &&
+                       isSignedIn() &&
+                       isValidCatalogItem(incoming()) &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() || (
+                           existing().ownerId == request.auth.uid &&
+                           existing().approvalStatus == 'PENDING' &&
+                           incoming().approvalStatus == 'PENDING' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'title', 'specs', 'equivalentPart', 'pricePkr', 'stockQty', 'keywords', 'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if isValidId(itemId) && isAdmin();
+    }
+
+    // --- Orders (Non-PII Summary) ---
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isSignedIn() && (
+        existing().ownerId == request.auth.uid ||
+        existing().acceptedByUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().ownerId == request.auth.uid ||
+        existing().acceptedByUid == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow create: if isValidId(orderId) &&
+                       isSignedIn() &&
+                       isValidOrderSummary(incoming()) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       incoming().keys().hasAll([
+                         'orderCode', 'ownerId', 'city', 'area', 'paymentMethod', 'itemCount',
+                         'subtotalPkr', 'deliveryFeePkr', 'totalPkr', 'mughalCoinsEarned', 'status',
+                         'parchaOrder', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'orderCode', 'ownerId', 'city', 'area', 'paymentMethod', 'itemCount',
+                         'subtotalPkr', 'deliveryFeePkr', 'totalPkr', 'mughalCoinsEarned', 'status',
+                         'parchaOrder', 'acceptedByUid', 'acceptedByPartnerName', 'createdAt', 'updatedAt'
+                       ]);
+
+      allow update: if isValidId(orderId) &&
+                       isSignedIn() &&
+                       isValidOrderSummary(incoming()) &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (existing().status != 'DELIVERED' || isAdmin()) && (
+                         isAdmin() || (
+                           existing().acceptedByUid == request.auth.uid &&
+                           existing().status == 'ACCEPTED' &&
+                           incoming().status == 'DELIVERED' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isValidId(orderId) && isAdmin();
+
+      // --- Isolated PII Subcollection (phone, name, street address) ---
+      match /private/{docId} {
+        allow get: if isValidId(orderId) && isValidId(docId) && isSignedIn() && (
+          existing().ownerId == request.auth.uid ||
+          existing().acceptedByUid == request.auth.uid ||
+          isAdmin() ||
+          (
+            exists(/databases/$(database)/documents/store_orders/$(orderId)) &&
+            get(/databases/$(database)/documents/store_orders/$(orderId)).data.dispatchStatus in ['CLAIMED_BY_PARTNER', 'PACKED', 'OUT_FOR_DELIVERY', 'DELIVERED'] &&
+            get(/databases/$(database)/documents/store_orders/$(orderId)).data.assignedPartnerId == request.auth.uid
+          )
+        );
+        allow list: if false;
+
+        allow create: if isValidId(orderId) &&
+                         docId == 'contact' &&
+                         isSignedIn() &&
+                         isValidOrderPrivateContact(incoming()) &&
+                         incoming().ownerId == request.auth.uid &&
+                         incoming().keys().hasAll(['ownerId', 'customerName', 'customerPhone', 'fullAddress', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['ownerId', 'acceptedByUid', 'customerName', 'customerPhone', 'fullAddress', 'createdAt', 'updatedAt']);
+
+        allow update: if isValidId(orderId) &&
+                         docId == 'contact' &&
+                         isAdmin() &&
+                         isValidOrderPrivateContact(incoming()) &&
+                         incoming().ownerId == existing().ownerId &&
+                         incoming().createdAt == existing().createdAt;
+
+        allow delete: if isValidId(orderId) && docId == 'contact' && isAdmin();
+      }
+    }
+
+    // --- Missing Part Requests ---
+    match /missing_parts/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (
+        existing().ownerId == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().ownerId == request.auth.uid || isAdmin()
+      );
+
+      allow create: if isValidId(requestId) &&
+                       isSignedIn() &&
+                       isValidMissingPart(incoming()) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().resolved == false &&
+                       incoming().keys().hasAll([
+                         'ownerId', 'queryText', 'requestedByRole', 'requestedByName',
+                         'city', 'resolved', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'ownerId', 'queryText', 'requestedByRole', 'requestedByName',
+                         'city', 'resolved', 'createdAt', 'updatedAt'
+                       ]);
+
+      allow update: if isValidId(requestId) &&
+                       isAdmin() &&
+                       isValidMissingPart(incoming()) &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['resolved', 'updatedAt']);
+
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+
+    // --- Stage 2 Validation Helpers ---
+    function isValidStoreConfig(data) {
+      return data.partnerCommissionPercent is int &&
+             data.partnerCommissionPercent >= 0 && data.partnerCommissionPercent <= 100 &&
+             data.fallbackTimeoutMinutes is int &&
+             data.fallbackTimeoutMinutes >= 1 && data.fallbackTimeoutMinutes <= 240 &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidStoreOrder(data) {
+      return data.orderCode is string && data.orderCode.size() >= 3 && data.orderCode.size() <= 32 &&
+             data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100 &&
+             data.city is string && data.city.size() >= 2 && data.city.size() <= 50 &&
+             data.area is string && data.area.size() >= 1 && data.area.size() <= 100 &&
+             data.addressSummary is string && data.addressSummary.size() >= 2 && data.addressSummary.size() <= 300 &&
+             data.paymentMethod is string && data.paymentMethod.size() >= 2 && data.paymentMethod.size() <= 40 &&
+             data.itemsJson is string && data.itemsJson.size() <= 4000 &&
+             data.itemCount is int && data.itemCount >= 1 && data.itemCount <= 10000 &&
+             data.subtotalPkr is int && data.subtotalPkr >= 0 && data.subtotalPkr <= 50000000 &&
+             data.deliveryFeePkr is int && data.deliveryFeePkr >= 0 && data.deliveryFeePkr <= 100000 &&
+             data.totalPkr is int && data.totalPkr >= 0 && data.totalPkr <= 50100000 &&
+             data.commissionPercent is int && data.commissionPercent >= 0 && data.commissionPercent <= 100 &&
+             data.dispatchStatus in ['BROADCAST_OPEN', 'CLAIMED_BY_PARTNER', 'CLAIMED_BY_MART', 'PACKED', 'OUT_FOR_DELIVERY', 'DELIVERED'] &&
+             (data.assignedPartnerId == null || (data.assignedPartnerId is string && data.assignedPartnerId.size() <= 128)) &&
+             (data.assignedPartnerName == null || (data.assignedPartnerName is string && data.assignedPartnerName.size() <= 100)) &&
+             data.deliveryNote is string && data.deliveryNote.size() <= 200 &&
+             data.ignoredByPartnerIds is list && data.ignoredByPartnerIds.size() <= 100 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPartnerRestockOrder(data) {
+      return data.restockCode is string && data.restockCode.size() >= 3 && data.restockCode.size() <= 32 &&
+             data.partnerUid is string && data.partnerUid.size() >= 1 && data.partnerUid.size() <= 128 &&
+             data.partnerId is string && data.partnerId.size() >= 1 && data.partnerId.size() <= 40 &&
+             data.partnerShopName is string && data.partnerShopName.size() >= 1 && data.partnerShopName.size() <= 100 &&
+             data.partnerCity is string && data.partnerCity.size() >= 2 && data.partnerCity.size() <= 50 &&
+             data.itemsJson is string && data.itemsJson.size() <= 4000 &&
+             data.subtotalPkr is int && data.subtotalPkr >= 0 && data.subtotalPkr <= 100000000 &&
+             data.discountPercent is int && data.discountPercent >= 0 && data.discountPercent <= 100 &&
+             data.totalPkr is int && data.totalPkr >= 0 && data.totalPkr <= 100000000 &&
+             data.status in ['PENDING', 'INVOICED', 'DISPATCHED', 'COMPLETED'] &&
+             data.courierName is string && data.courierName.size() <= 100 &&
+             data.bilteeTracking is string && data.bilteeTracking.size() <= 100 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- Store Config (Public read for commission % snapshot; Owner/Admin write only) ---
+    match /store_config/{docId} {
+      allow get: if docId == 'public' && isSignedIn();
+      allow list: if false;
+      allow create, update: if docId == 'public' && isAdmin() && isValidStoreConfig(incoming());
+      allow delete: if false;
+    }
+
+    // --- Store Orders Broadcast & Atomic Fulfillment ---
+    match /store_orders/{orderCode} {
+      allow get, list: if isSignedIn();
+
+      allow create: if isValidId(orderCode) &&
+                       isSignedIn() &&
+                       isValidStoreOrder(incoming()) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().dispatchStatus == 'BROADCAST_OPEN' &&
+                       incoming().assignedPartnerId == null;
+
+      allow update: if isValidId(orderCode) &&
+                       isSignedIn() &&
+                       isValidStoreOrder(incoming()) &&
+                       incoming().orderCode == existing().orderCode &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().totalPkr == existing().totalPkr &&
+                       incoming().commissionPercent == existing().commissionPercent &&
+                       incoming().createdAt == existing().createdAt && (
+                         // 1) Partner Ignore (updates only ignoredByPartnerIds)
+                         incoming().diff(existing()).affectedKeys().hasOnly(['ignoredByPartnerIds', 'updatedAt']) ||
+                         // 2) Atomic Partner Claim (BROADCAST_OPEN -> CLAIMED_BY_PARTNER)
+                         (
+                           existing().dispatchStatus == 'BROADCAST_OPEN' &&
+                           incoming().dispatchStatus == 'CLAIMED_BY_PARTNER' &&
+                           incoming().assignedPartnerId == request.auth.uid &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['dispatchStatus', 'assignedPartnerId', 'assignedPartnerName', 'updatedAt'])
+                         ) ||
+                         // 3) Atomic Partner Release before packing (CLAIMED_BY_PARTNER -> BROADCAST_OPEN)
+                         (
+                           existing().dispatchStatus == 'CLAIMED_BY_PARTNER' &&
+                           existing().assignedPartnerId == request.auth.uid &&
+                           incoming().dispatchStatus == 'BROADCAST_OPEN' &&
+                           incoming().assignedPartnerId == null &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['dispatchStatus', 'assignedPartnerId', 'assignedPartnerName', 'updatedAt'])
+                         ) ||
+                         // 4) Partner Delivery Progression (CLAIMED_BY_PARTNER -> PACKED -> OUT_FOR_DELIVERY -> DELIVERED)
+                         (
+                           existing().assignedPartnerId == request.auth.uid &&
+                           (
+                             (existing().dispatchStatus == 'CLAIMED_BY_PARTNER' && incoming().dispatchStatus == 'PACKED') ||
+                             (existing().dispatchStatus == 'PACKED' && incoming().dispatchStatus == 'OUT_FOR_DELIVERY') ||
+                             (existing().dispatchStatus == 'OUT_FOR_DELIVERY' && incoming().dispatchStatus == 'DELIVERED')
+                           ) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['dispatchStatus', 'deliveryNote', 'updatedAt'])
+                         ) ||
+                         // 5) Owner / Main Mughal Mart Fallback Claim & Progression
+                         (
+                           isAdmin() &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['dispatchStatus', 'assignedPartnerId', 'assignedPartnerName', 'deliveryNote', 'updatedAt']) && (
+                             (existing().dispatchStatus == 'BROADCAST_OPEN' && incoming().dispatchStatus == 'CLAIMED_BY_MART') ||
+                             (existing().dispatchStatus == 'CLAIMED_BY_MART' && incoming().dispatchStatus == 'PACKED') ||
+                             (existing().dispatchStatus == 'PACKED' && incoming().dispatchStatus == 'OUT_FOR_DELIVERY') ||
+                             (existing().dispatchStatus == 'OUT_FOR_DELIVERY' && incoming().dispatchStatus == 'DELIVERED')
+                           )
+                         )
+                       );
+
+      allow delete: if isValidId(orderCode) && isAdmin();
+    }
+
+    // --- Partner B2B Wholesale Restock Orders (Mart Inventory Only) ---
+    match /partner_restock_orders/{restockCode} {
+      allow get, list: if isSignedIn() && (
+        existing().partnerUid == request.auth.uid || isAdmin()
+      );
+      allow create: if isValidId(restockCode) &&
+                       isSignedIn() &&
+                       isValidPartnerRestockOrder(incoming()) &&
+                       incoming().partnerUid == request.auth.uid &&
+                       incoming().status == 'PENDING';
+      allow update: if isValidId(restockCode) &&
+                       isAdmin() &&
+                       isValidPartnerRestockOrder(incoming()) &&
+                       incoming().restockCode == existing().restockCode &&
+                       incoming().partnerUid == existing().partnerUid &&
+                       incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(restockCode) && isAdmin();
+    }
+
+    // --- Partner Accounts (Owner/Admin create, approve, block, strikes, delete) ---
+    function isValidPartnerAccount(data) {
+      return data.partnerId is string && data.partnerId.size() >= 2 && data.partnerId.size() <= 40 &&
+             data.shopName is string && data.shopName.size() >= 1 && data.shopName.size() <= 100 &&
+             data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 100 &&
+             data.city is string && data.city.size() >= 2 && data.city.size() <= 50 &&
+             data.phone is string && data.phone.size() <= 20 &&
+             data.passwordHash is string && data.passwordHash.size() >= 10 && data.passwordHash.size() <= 256 &&
+             data.strikes is int && data.strikes >= 0 && data.strikes <= 10 &&
+             data.isActive is bool &&
+             data.canAcceptOrders is bool &&
+             data.canBookRestock is bool &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /partners/{partnerId} {
+      allow get, list: if isSignedIn();
+      allow create, update: if isValidId(partnerId) && isAdmin() && isValidPartnerAccount(incoming());
+      allow delete: if isValidId(partnerId) && isAdmin();
+    }
+  }
+}

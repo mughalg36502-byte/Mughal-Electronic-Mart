@@ -1,0 +1,205 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Google user profile and preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "preferredCity": { "type": "string", "description": "Selected Pakistani city." },
+        "mughalCoins": { "type": "integer", "description": "Accumulated reward coins." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "displayName", "preferredCity", "mughalCoins", "createdAt", "updatedAt"]
+    },
+    "CatalogItem": {
+      "title": "CatalogItem",
+      "description": "Online electronic component submitted by Owner, Staff, Partner, or Customer.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Submitter Firebase Auth UID." },
+        "partNumber": { "type": "string", "description": "Part number label." },
+        "normalizedKey": { "type": "string", "description": "Deduplication normalized key." },
+        "title": { "type": "string", "description": "Component display name." },
+        "category": { "type": "string", "description": "Category name." },
+        "packageType": { "type": "string", "description": "Physical package type." },
+        "specs": { "type": "string", "description": "Technical specs." },
+        "equivalentPart": { "type": "string", "description": "Alternate or equivalent part." },
+        "qualityTag": { "type": "string", "description": "Quality grade label." },
+        "pricePkr": { "type": "integer", "description": "Price in PKR." },
+        "stockQty": { "type": "integer", "description": "Available quantity." },
+        "stockAvailable": { "type": "boolean", "description": "Whether in stock." },
+        "keywords": { "type": "string", "description": "Smart search keywords." },
+        "approvalStatus": { "type": "string", "enum": ["APPROVED", "PENDING", "REJECTED"] },
+        "submittedBy": { "type": "string", "description": "Display label of submitter." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": [
+        "ownerId", "partNumber", "normalizedKey", "title", "category", "packageType",
+        "specs", "equivalentPart", "qualityTag", "pricePkr", "stockQty", "stockAvailable",
+        "approvalStatus", "submittedBy", "createdAt", "updatedAt"
+      ]
+    },
+    "OrderSummary": {
+      "title": "OrderSummary",
+      "description": "Non-PII order summary for dispatch radar and customer tracking.",
+      "type": "object",
+      "properties": {
+        "orderCode": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "city": { "type": "string" },
+        "area": { "type": "string" },
+        "paymentMethod": { "type": "string" },
+        "itemCount": { "type": "integer" },
+        "subtotalPkr": { "type": "integer" },
+        "deliveryFeePkr": { "type": "integer" },
+        "totalPkr": { "type": "integer" },
+        "mughalCoinsEarned": { "type": "integer" },
+        "status": { "type": "string", "enum": ["PENDING", "ACCEPTED", "MART_DISPATCHED", "DELIVERED"] },
+        "parchaOrder": { "type": "boolean" },
+        "acceptedByUid": { "type": "string" },
+        "acceptedByPartnerName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "orderCode", "ownerId", "city", "area", "paymentMethod", "itemCount",
+        "subtotalPkr", "deliveryFeePkr", "totalPkr", "mughalCoinsEarned", "status",
+        "parchaOrder", "createdAt", "updatedAt"
+      ]
+    },
+    "OrderPrivateContact": {
+      "title": "OrderPrivateContact",
+      "description": "Isolated PII (name, phone, street address) for an order.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "acceptedByUid": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerPhone": { "type": "string" },
+        "fullAddress": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "customerName", "customerPhone", "fullAddress", "createdAt", "updatedAt"]
+    },
+    "MissingPartRequest": {
+      "title": "MissingPartRequest",
+      "description": "Customer or partner request for a part not yet in the catalog.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "queryText": { "type": "string" },
+        "requestedByRole": { "type": "string" },
+        "requestedByName": { "type": "string" },
+        "city": { "type": "string" },
+        "resolved": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "queryText", "requestedByRole", "requestedByName", "city", "resolved", "createdAt", "updatedAt"]
+    },
+    "StoreConfig": {
+      "title": "StoreConfig",
+      "description": "Public store configuration holding partnerCommissionPercent (default 0) and fallback timeout.",
+      "type": "object",
+      "properties": {
+        "partnerCommissionPercent": { "type": "integer" },
+        "fallbackTimeoutMinutes": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["partnerCommissionPercent", "fallbackTimeoutMinutes", "updatedAt"]
+    },
+    "StoreOrder": {
+      "title": "StoreOrder",
+      "description": "Live broadcasted customer order with atomic partner claim, release, Main Mart fallback, and delivery progression.",
+      "type": "object",
+      "properties": {
+        "orderCode": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "city": { "type": "string" },
+        "area": { "type": "string" },
+        "addressSummary": { "type": "string" },
+        "paymentMethod": { "type": "string" },
+        "itemsJson": { "type": "string" },
+        "itemCount": { "type": "integer" },
+        "subtotalPkr": { "type": "integer" },
+        "deliveryFeePkr": { "type": "integer" },
+        "totalPkr": { "type": "integer" },
+        "commissionPercent": { "type": "integer" },
+        "dispatchStatus": { "type": "string", "enum": ["BROADCAST_OPEN", "CLAIMED_BY_PARTNER", "CLAIMED_BY_MART", "PACKED", "OUT_FOR_DELIVERY", "DELIVERED"] },
+        "assignedPartnerId": { "type": "string" },
+        "assignedPartnerName": { "type": "string" },
+        "deliveryNote": { "type": "string" },
+        "ignoredByPartnerIds": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderCode", "ownerId", "customerName", "city", "area", "addressSummary", "paymentMethod", "itemsJson", "itemCount", "subtotalPkr", "deliveryFeePkr", "totalPkr", "commissionPercent", "dispatchStatus", "deliveryNote", "ignoredByPartnerIds", "createdAt", "updatedAt"]
+    },
+    "PartnerRestockOrder": {
+      "title": "PartnerRestockOrder",
+      "description": "B2B wholesale restock order placed by a partner directly to Mughal Electronic Mart.",
+      "type": "object",
+      "properties": {
+        "restockCode": { "type": "string" },
+        "partnerUid": { "type": "string" },
+        "partnerId": { "type": "string" },
+        "partnerShopName": { "type": "string" },
+        "partnerCity": { "type": "string" },
+        "itemsJson": { "type": "string" },
+        "subtotalPkr": { "type": "integer" },
+        "discountPercent": { "type": "integer" },
+        "totalPkr": { "type": "integer" },
+        "status": { "type": "string", "enum": ["PENDING", "INVOICED", "DISPATCHED", "COMPLETED"] },
+        "courierName": { "type": "string" },
+        "bilteeTracking": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["restockCode", "partnerUid", "partnerId", "partnerShopName", "partnerCity", "itemsJson", "subtotalPkr", "discountPercent", "totalPkr", "status", "courierName", "bilteeTracking", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile strictly isolated to the authenticated owner."
+    },
+    "/catalog_items/{itemId}": {
+      "schema": { "$ref": "#/entities/CatalogItem" },
+      "description": "Cloud-synced electronic components; non-admins submit as PENDING."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/OrderSummary" },
+      "description": "Non-PII order summaries isolated to owner, accepted partner, or admin."
+    },
+    "/orders/{orderId}/private/contact": {
+      "schema": { "$ref": "#/entities/OrderPrivateContact" },
+      "description": "PII contact details isolated to order owner, accepted partner, or admin."
+    },
+    "/missing_parts/{requestId}": {
+      "schema": { "$ref": "#/entities/MissingPartRequest" },
+      "description": "Missing part requests scoped to submitter or admin."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Read-only admin allowlist documents."
+    },
+    "/store_config/{docId}": {
+      "schema": { "$ref": "#/entities/StoreConfig" },
+      "description": "Public commission & timeout config; admin writes only."
+    },
+    "/store_orders/{orderCode}": {
+      "schema": { "$ref": "#/entities/StoreOrder" },
+      "description": "Broadcasted customer orders with atomic partner claim, release, Main Mart fallback, and delivery transitions."
+    },
+    "/partner_restock_orders/{restockCode}": {
+      "schema": { "$ref": "#/entities/PartnerRestockOrder" },
+      "description": "B2B wholesale stock orders submitted by partners directly to Mughal Mart."
+    }
+  }
+}

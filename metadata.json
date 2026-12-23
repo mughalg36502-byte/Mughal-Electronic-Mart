@@ -1,0 +1,6 @@
+{
+  "name": "Mughal Electronic Mart",
+  "description": "Fast B2C & B2B electronic components marketplace and live partner dispatch app in PKR with a Bykea-inspired UI.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
